@@ -3,6 +3,9 @@
 // registers the tools, the commands, and the handlers for this harness.
 
 import { expect, test } from 'bun:test'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import factory from '../src/index'
 import type { PiApi } from '@doubleuptech/doubleup-core/pi'
 
@@ -30,6 +33,19 @@ function host(): { api: PiApi; registered: Registered } {
   }
   return { api, registered }
 }
+
+// pi loads an installed package's extensions from pi.extensions in its
+// package.json. Loading by path (pi -e file) bypasses the manifest, so only
+// the manifest is proof that an installed package runs.
+test('the manifest declares the extension entry, and the entry exists', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+  const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { pi?: { extensions?: unknown } }
+  const entries = manifest.pi?.extensions
+  expect(Array.isArray(entries) && entries.length > 0).toBe(true)
+  for (const entry of entries as string[]) {
+    expect(existsSync(resolve(root, entry))).toBe(true)
+  }
+})
 
 test('the default export is a factory that registers the Double Up surface', () => {
   const { api, registered } = host()
